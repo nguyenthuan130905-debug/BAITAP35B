@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đồng Hồ Đếm Ngược 10 Phút - Bài Tập 35b</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            padding: 16px;
+        }
+
+        .timer-card {
+            width: 100%;
+            max-width: 440px;
+            background: rgba(30, 41, 59, 0.92);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 18px;
+            padding: 32px 24px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+        }
+
+        .timer-label {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #94a3b8;
+            margin-bottom: 14px;
+        }
+
+        .timer-display {
+            font-size: clamp(52px, 14vw, 78px);
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 4px;
+            color: #38bdf8;
+            padding: 18px 12px;
+            border-radius: 14px;
+            background: rgba(15, 23, 42, 0.65);
+            margin-bottom: 24px;
+            transition: color 0.25s ease, border-color 0.25s ease;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+        }
+
+        /* Animation cảnh báo khi thời gian còn dưới 1 phút (00:59 trở xuống) */
+        @keyframes urgentPulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45);
+            }
+            50% {
+                transform: scale(1.03);
+                box-shadow: 0 0 24px 6px rgba(239, 68, 68, 0.25);
+            }
+        }
+
+        .timer-display.urgent {
+            color: #f87171;
+            border-color: rgba(248, 113, 113, 0.65);
+            background: rgba(127, 29, 29, 0.28);
+            animation: urgentPulse 1s ease-in-out infinite;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 11px 20px;
+            font-size: 15px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease, opacity 0.2s ease;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-start {
+            background-color: #22c55e;
+            color: #052e16;
+        }
+
+        .btn-start:hover:not(:disabled) {
+            background-color: #16a34a;
+            color: #ffffff;
+        }
+
+        .btn-pause {
+            background-color: #f59e0b;
+            color: #271600;
+        }
+
+        .btn-pause:hover:not(:disabled) {
+            background-color: #d97706;
+            color: #ffffff;
+        }
+
+        .btn-reset {
+            background-color: #334155;
+            color: #f1f5f9;
+        }
+
+        .btn-reset:hover:not(:disabled) {
+            background-color: #475569;
+        }
+
+        /* Modal thông báo khi hết thời gian */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.72);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+
+        .modal-backdrop.show {
+            display: flex;
+        }
+
+        .modal-box {
+            width: 100%;
+            max-width: 380px;
+            background: #1e293b;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 16px;
+            padding: 26px 22px;
+            text-align: center;
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+        }
+
+        .modal-box h2 {
+            font-size: 22px;
+            color: #f87171;
+            margin-bottom: 10px;
+        }
+
+        .modal-box p {
+            font-size: 15px;
+            color: #cbd5e1;
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .btn-modal-ok {
+            width: 100%;
+            background-color: #38bdf8;
+            color: #082f49;
+        }
+
+        .btn-modal-ok:hover {
+            background-color: #0ea5e9;
+            color: #ffffff;
+        }
+    </style>
+</head>
+<body>
+    <main class="timer-card">
+        <div class="timer-label">Đồng hồ đếm ngược</div>
+        <div id="timerDisplay" class="timer-display" aria-live="polite">10:00</div>
+
+        <div class="controls">
+            <button id="startBtn" class="btn-start" type="button">Bắt đầu</button>
+            <button id="pauseBtn" class="btn-pause" type="button" disabled>Tạm dừng</button>
+            <button id="resetBtn" class="btn-reset" type="button">Đặt lại</button>
+        </div>
+    </main>
+
+    <!-- Modal hiển thị khi đếm ngược về 00:00 -->
+    <div id="timeUpModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-box">
+            <h2 id="modalTitle">Hết thời gian!</h2>
+            <p>Bộ đếm ngược 10 phút đã kết thúc.</p>
+            <button id="closeModalBtn" class="btn-modal-ok" type="button">Đóng thông báo</button>
+        </div>
+    </div>
+
+    <script>
+        const INITIAL_DURATION_SECONDS = 10 * 60; // 600 giây = 10 phút
+        const URGENT_THRESHOLD_SECONDS = 60; // Dưới 1 phút (< 60 giây)
+
+        const timerDisplayEl = document.getElementById('timerDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const timeUpModalEl = document.getElementById('timeUpModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+
+        let remainingSeconds = INITIAL_DURATION_SECONDS;
+        let endTimestampMs = null; // Lưu mốc thời gian kết thúc để tính chính xác theo đồng hồ thực
+        let intervalId = null;
+
+        function formatMMSS(totalSeconds) {
+            const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+            const minutes = Math.floor(safeSeconds / 60);
+            const seconds = safeSeconds % 60;
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+
+        function updateUrgentAnimation() {
+            // Kích hoạt animation khi thời gian còn dưới 1 phút và lớn hơn 0 (00:59 -> 00:01)
+            if (remainingSeconds > 0 && remainingSeconds < URGENT_THRESHOLD_SECONDS) {
+                timerDisplayEl.classList.add('urgent');
+            } else {
+                timerDisplayEl.classList.remove('urgent');
+            }
+        }
+
+        function renderTimer() {
+            timerDisplayEl.textContent = formatMMSS(remainingSeconds);
+            updateUrgentAnimation();
+        }
+
+        // Luôn dọn dẹp interval cũ trước khi tạo mới hoặc khi dừng/reset để tránh memory leak & trùng interval
+        function stopInterval() {
+            if (intervalId !== null) {
+                clearInterval(intervalId);
+                intervalId = null;
+            }
+        }
+
+        function updateButtonStates(isRunning) {
+            startBtn.disabled = isRunning || remainingSeconds <= 0;
+            pauseBtn.disabled = !isRunning;
+        }
+
+        function openModal() {
+            timeUpModalEl.classList.add('show');
+            closeModalBtn.focus();
+        }
+
+        function closeModal() {
+            timeUpModalEl.classList.remove('show');
+            startBtn.focus();
+        }
+
+        function tick() {
+            if (endTimestampMs === null) return;
+
+            const diffMs = endTimestampMs - Date.now();
+            remainingSeconds = Math.max(0, Math.ceil(diffMs / 1000));
+            renderTimer();
+
+            if (remainingSeconds <= 0) {
+                stopInterval();
+                endTimestampMs = null;
+                updateButtonStates(false);
+                openModal();
+            }
+        }
+
+        function startTimer() {
+            if (intervalId !== null || remainingSeconds <= 0) return;
+
+            endTimestampMs = Date.now() + remainingSeconds * 1000;
+            updateButtonStates(true);
+            renderTimer();
+
+            intervalId = setInterval(tick, 250); // Kiểm tra mỗi 250ms để giảm sai số làm tròn giây
+        }
+
+        function pauseTimer() {
+            if (intervalId === null) return;
+
+            if (endTimestampMs !== null) {
+                remainingSeconds = Math.max(0, Math.ceil((endTimestampMs - Date.now()) / 1000));
+            }
+            stopInterval();
+            endTimestampMs = null;
+            updateButtonStates(false);
+            renderTimer();
+        }
+
+        function resetTimer() {
+            stopInterval();
+            endTimestampMs = null;
+            remainingSeconds = INITIAL_DURATION_SECONDS;
+            closeModal();
+            updateButtonStates(false);
+            renderTimer();
+        }
+
+        startBtn.addEventListener('click', startTimer);
+        pauseBtn.addEventListener('click', pauseTimer);
+        resetBtn.addEventListener('click', resetTimer);
+        closeModalBtn.addEventListener('click', closeModal);
+
+        // Đóng modal khi bấm phím Escape
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && timeUpModalEl.classList.contains('show')) {
+                closeModal();
+            }
+        });
+
+        // Giải phóng interval khi rời trang / đóng tab để tránh rò rỉ tài nguyên
+        window.addEventListener('beforeunload', stopInterval);
+
+        // Khởi tạo giao diện ban đầu và tự động chạy đồng hồ 10 phút
+        renderTimer();
+        startTimer();
+    </script>
+</body>
+</html>
